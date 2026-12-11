@@ -23,11 +23,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.Collectors;
 import javax.inject.Inject;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
@@ -169,112 +165,30 @@ public class GatlingBrowserRecorderTask extends DefaultTask {
     checkRecorderIsOnTheClasspath();
     List<String> args = createRecorderArgs();
 
-    AtomicBoolean recorderExited = new AtomicBoolean();
-    AtomicBoolean stoppedWithEnter = new AtomicBoolean();
-    if (canStopWithEnter(args)) {
-      // Ctrl+C stops the Gradle client at once, and the build runs in another process (the daemon,
-      // or the single-use daemon of --no-daemon): the recorder saves its files, but its report
-      // never reaches the console. Enter stops the recorder while the client still shows its
-      // output.
-      getLogger()
-          .lifecycle(
-              "Press Enter here to stop the recording and see the recorder's report. With Ctrl+C,"
-                  + " the recorder saves the recording and the code, but Gradle doesn't show its"
-                  + " report.");
-      Set<Long> childrenBefore = childProcessIds();
-      Thread enterWatcher =
-          new Thread(
-              () -> {
-                if (waitForEnter(recorderExited)) {
-                  stoppedWithEnter.set(stopRecorder(childrenBefore));
-                }
-              },
-              "gatling-browser-recorder-enter-watcher");
-      enterWatcher.setDaemon(true);
-      enterWatcher.start();
-    }
+    // Ctrl+C stops the Gradle client at once, and the build runs in another process (the daemon,
+    // or the single-use daemon of --no-daemon): the recorder saves its files, but its report never
+    // reaches the console. Enter stops the recorder while the client still shows its output.
+    getLogger()
+        .lifecycle(
+            "Close the browser, or press Enter here, to stop the recording and see the recorder's"
+                + " report. With Ctrl+C, the recorder saves the recording and the code, but Gradle"
+                + " doesn't show its report.");
 
-    ExecResult result;
-    try {
-      result =
-          execOperations.javaexec(exec -> {
-            exec.getMainClass().set(GatlingPluginExtension.GATLING_BROWSER_RECORDER_CLASS);
-            exec.setClasspath(gatlingRuntimeClasspath);
-            exec.args(args);
-            exec.setIgnoreExitValue(true);
-          });
-    } finally {
-      recorderExited.set(true);
-    }
+    ExecResult result =
+        execOperations.javaexec(exec -> {
+          exec.getMainClass().set(GatlingPluginExtension.GATLING_BROWSER_RECORDER_CLASS);
+          exec.setClasspath(gatlingRuntimeClasspath);
+          exec.args(args);
+          // The recorder stops on Enter. Gradle forwards the client's standard input to the build.
+          exec.setStandardInput(System.in);
+          exec.setIgnoreExitValue(true);
+        });
 
-    // stopped with Enter, the recorder exits with the code of SIGTERM after its report
-    if (result.getExitValue() != 0 && !stoppedWithEnter.get()) {
+    if (result.getExitValue() != 0) {
       throw new GradleException(
           "The browser recorder exited with code "
               + result.getExitValue()
               + ", see its output above.");
     }
-  }
-
-  /**
-   * Only when the recorder records: --list-steps and --repair stop on their own. Not on Windows,
-   * where stopping a process skips its shutdown hooks, so the recorder would lose the recording.
-   */
-  private static boolean canStopWithEnter(List<String> args) {
-    return !args.contains("--list-steps")
-        && !args.contains("--repair")
-        && !System.getProperty("os.name", "").startsWith("Windows");
-  }
-
-  private static Set<Long> childProcessIds() {
-    return ProcessHandle.current()
-        .children()
-        .map(ProcessHandle::pid)
-        .collect(Collectors.toCollection(HashSet::new));
-  }
-
-  /**
-   * Returns true when the user presses Enter while the recorder runs, false when the build's
-   * standard input ends first, e.g. in CI.
-   */
-  private static boolean waitForEnter(AtomicBoolean recorderExited) {
-    try {
-      int read;
-      while ((read = System.in.read()) != -1) {
-        if (read == '\n' || read == '\r') {
-          return !recorderExited.get();
-        }
-      }
-    } catch (IOException e) {
-      // no standard input
-    }
-    return false;
-  }
-
-  /**
-   * Sends SIGTERM to the recorder's JVM: its shutdown hook stops the recording, saves the files and
-   * prints the report.
-   */
-  private boolean stopRecorder(Set<Long> childrenBefore) {
-    List<ProcessHandle> recorders =
-        ProcessHandle.current()
-            .children()
-            .filter(child -> !childrenBefore.contains(child.pid()))
-            .filter(child ->
-                child
-                    .info()
-                    .commandLine()
-                    .map(commandLine ->
-                        commandLine.contains(GatlingPluginExtension.GATLING_BROWSER_RECORDER_CLASS))
-                    .orElse(false))
-            .collect(Collectors.toList());
-    if (recorders.isEmpty()) {
-      getLogger()
-          .warn("Can't find the browser recorder's process: close the browser to stop recording.");
-      return false;
-    }
-    getLogger().lifecycle("Stopping the recording...");
-    recorders.forEach(ProcessHandle::destroy);
-    return true;
   }
 }

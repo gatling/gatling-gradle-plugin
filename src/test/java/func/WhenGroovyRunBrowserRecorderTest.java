@@ -119,7 +119,7 @@ class WhenGroovyRunBrowserRecorderTest extends GatlingFuncTestBase {
     BuildResult result = executeGradle(GATLING_BROWSER_RECORDER_TASK_NAME, "--name=Checkout");
 
     assertThat(result.getOutput())
-        .contains("Press Enter here to stop the recording")
+        .contains("press Enter here, to stop the recording")
         .contains("@@@@ args=[--project, " + projectPath() + ", --name, Checkout]");
   }
 
