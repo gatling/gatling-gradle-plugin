@@ -46,6 +46,9 @@ public class GatlingPluginExtension {
 
   public static final String GATLING_RECORDER_CLASS = "io.gatling.recorder.GatlingRecorder";
 
+  public static final String GATLING_BROWSER_RECORDER_CLASS =
+      "io.gatling.browser.recorder.BrowserRecorder";
+
   public static final String GATLING_JAVA_SOURCES_DIR = "src/gatling/java";
 
   public static final String GATLING_SCALA_SOURCES_DIR = "src/gatling/scala";

@@ -17,6 +17,7 @@ package func;
 
 import static io.gatling.gradle.GatlingPlugin.ENTERPRISE_DEPLOY_TASK_NAME;
 import static io.gatling.gradle.GatlingPlugin.ENTERPRISE_START_TASK_NAME;
+import static io.gatling.gradle.GatlingPlugin.GATLING_BROWSER_RECORDER_TASK_NAME;
 import static io.gatling.gradle.GatlingPlugin.GATLING_RECORDER_TASK_NAME;
 import static io.gatling.gradle.GatlingPlugin.GATLING_RUN_TASK_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,14 +59,17 @@ class WhenGroovyConfigurationCacheTest extends GatlingFuncTestBase {
 
   static Stream<Arguments> dryRunTasksAndGradleVersions() {
     return Stream.of(
-            GATLING_RECORDER_TASK_NAME, ENTERPRISE_DEPLOY_TASK_NAME, ENTERPRISE_START_TASK_NAME)
+            GATLING_RECORDER_TASK_NAME,
+            GATLING_BROWSER_RECORDER_TASK_NAME,
+            ENTERPRISE_DEPLOY_TASK_NAME,
+            ENTERPRISE_START_TASK_NAME)
         .flatMap(taskName ->
             supportedGradleVersionsForScalaConfigurationCache()
                 .map(gradleVersion -> Arguments.of(taskName, gradleVersion)));
   }
 
   // dry-run: tasks are stored in and restored from the configuration cache without being executed
-  // (the recorder is interactive, deploy and start require a Gatling Enterprise API token)
+  // (the recorders are interactive, deploy and start require a Gatling Enterprise API token)
   @ParameterizedTest(name = "{0} on Gradle {1}")
   @MethodSource("dryRunTasksAndGradleVersions")
   void taskCanBeStoredInTheConfigurationCache(String taskName, String gradleVersion) {

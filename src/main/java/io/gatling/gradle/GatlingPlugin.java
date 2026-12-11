@@ -37,6 +37,8 @@ public final class GatlingPlugin implements Plugin<Project> {
 
   public static final String GATLING_RECORDER_TASK_NAME = "gatlingRecorder";
 
+  public static final String GATLING_BROWSER_RECORDER_TASK_NAME = "gatlingBrowserRecorder";
+
   public static final String ENTERPRISE_PACKAGE_TASK_NAME = "gatlingEnterprisePackage";
 
   public static final String ENTERPRISE_UPLOAD_TASK_NAME = "gatlingEnterpriseUpload";
@@ -56,6 +58,18 @@ public final class GatlingPlugin implements Plugin<Project> {
             GatlingRecorderTask.class,
             task -> {
               task.setDescription("Launch recorder");
+              task.setGroup("Gatling");
+            });
+
+    project
+        .getTasks()
+        .register(
+            GATLING_BROWSER_RECORDER_TASK_NAME,
+            GatlingBrowserRecorderTask.class,
+            task -> {
+              // the classpath has the gatling source set's resources, e.g. logback-test.xml
+              task.dependsOn(project.getTasks().named("gatlingClasses"));
+              task.setDescription("Launch the browser recorder (gatling-browser)");
               task.setGroup("Gatling");
             });
 
