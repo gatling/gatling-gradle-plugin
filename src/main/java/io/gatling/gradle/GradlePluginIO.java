@@ -44,6 +44,11 @@ public final class GradlePluginIO implements PluginIO {
       }
 
       @Override
+      public void warn(String message) {
+        gradleLogger.warn(message);
+      }
+
+      @Override
       public void error(String message) {
         gradleLogger.error(message);
       }
